@@ -20,18 +20,33 @@ body { margin: 0; }
 h1, h2, h3 { margin: 0; }
 
 .cabecera {
-  background: var(--tinta); color: #fff; padding: 16px 24px 0;
-  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;
+  background: var(--tinta); color: #fff; padding: 16px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  position: relative; z-index: 20;
 }
 .titulo h1 { font-size: 22px; font-weight: 700; }
 .titulo h1 span { font-weight: 400; opacity: .8; }
-.titulo p { margin: 4px 0 12px; font-size: 13px; opacity: .75; }
-nav { display: flex; flex-wrap: wrap; gap: 2px; }
-nav a {
-  color: #fff; text-decoration: none; padding: 10px 14px; font-size: 14px; border-radius: 8px 8px 0 0; opacity: .8;
+.titulo p { margin: 4px 0 0; font-size: 13px; opacity: .8; }
+
+/* Menú desplegable de páginas */
+.menu { position: relative; }
+.menu-btn {
+  display: flex; align-items: center; gap: 10px; background: #fff; color: var(--tinta); border: 0; border-radius: 8px;
+  padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer; min-width: 220px; justify-content: space-between;
 }
-nav a:hover { opacity: 1; background: rgba(255,255,255,.08); }
-nav a.activa { background: var(--fondo); color: var(--tinta); opacity: 1; font-weight: 600; }
+.menu-btn .menu-et { font-weight: 400; color: var(--tinta-3); margin-right: 4px; }
+.menu-btn .flecha { transition: transform .15s; }
+.menu-btn[aria-expanded="true"] .flecha { transform: rotate(180deg); }
+.menu nav {
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 260px; background: #fff; border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(20,33,61,.22); padding: 6px; display: flex; flex-direction: column;
+}
+.menu nav[hidden] { display: none; }
+.menu nav a { color: var(--tinta); text-decoration: none; padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+.menu nav a small { display: block; color: var(--tinta-3); font-size: 12px; margin-top: 1px; }
+.menu nav a:hover, .menu nav a:focus-visible { background: #EEF2F8; outline: none; }
+.menu nav a.activa { background: #E3EAF5; font-weight: 600; }
+@media (max-width: 600px) { .menu, .menu-btn { width: 100%; } .menu nav { left: 0; right: 0; } }
 
 .filtros {
   position: sticky; top: 0; z-index: 5; background: var(--fondo); border-bottom: 1px solid var(--linea);

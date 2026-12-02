@@ -41,7 +41,23 @@ async function iniciar() {
   let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(dibujar, 150); });
   document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('svg')) tip().hidden = true; });
   document.addEventListener('click', alternarTabla);
+  prepararMenu();
   dibujar();
+}
+/* Menú desplegable de páginas: se abre con el botón y se cierra al elegir, al hacer clic fuera o con Esc. */
+function prepararMenu() {
+  const btn = $('#menu-btn'), nav = $('#menu');
+  const abrir = (si) => { nav.hidden = !si; btn.setAttribute('aria-expanded', String(si)); if (si) (nav.querySelector('.activa') || nav.querySelector('a')).focus(); };
+  btn.onclick = () => abrir(nav.hidden);
+  nav.addEventListener('click', (ev) => { if (ev.target.closest('a')) abrir(false); });
+  document.addEventListener('pointerdown', (ev) => { if (!nav.hidden && !ev.target.closest('.menu')) abrir(false); });
+  document.addEventListener('keydown', (ev) => {
+    if (nav.hidden) return;
+    const links = [...nav.querySelectorAll('a')], i = links.indexOf(document.activeElement);
+    if (ev.key === 'Escape') { abrir(false); btn.focus(); }
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); links[(i + 1) % links.length].focus(); }
+    if (ev.key === 'ArrowUp') { ev.preventDefault(); links[(i - 1 + links.length) % links.length].focus(); }
+  });
 }
 function fmtLarga(s) {
   const m = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -612,7 +628,7 @@ function dibujar() {
   document.querySelectorAll('#menu a').forEach((a) => {
     const activa = a.getAttribute('href') === '#' + pag;
     a.classList.toggle('activa', activa);
-    if (activa) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (activa) { a.setAttribute('aria-current', 'page'); $('#menu-actual').textContent = a.firstChild.textContent; } else a.removeAttribute('aria-current');
   });
   tip().hidden = true;
   PAGINAS[pag]();
