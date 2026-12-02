@@ -16,7 +16,7 @@ const F = {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let D;
-const INICIAL = { conf: '', ventana: 10, equipo: 'SAS', jugEquipo: 'LAL', jugador: '', metricaEq: 'ortg', metricaJug: 'ppg' };
+const INICIAL = { conf: '', ventana: 10, ventanaEq: 0, equipo: 'SAS', jugEquipo: 'LAL', jugador: '', metricaEq: 'ortg', metricaJug: 'ppg' };
 const E = { desde: '', hasta: '', ...INICIAL };
 
 /* ---------------- carga ---------------- */
@@ -87,10 +87,15 @@ function aggEquipo(rows) {
     ftr: s('tla') / s('tci'), p3: s('t3a') / s('t3i'), tasa3: s('t3i') / s('tci'),
   };
 }
-function equiposEnRango() {
-  const rows = D.ep.filter(enRango);
+/* n = 0: todo el rango; n > 0: solo los últimos n partidos de cada equipo (la liga se calcula con esos mismos partidos). */
+function equiposEnRango(n = 0) {
+  let rows = D.ep.filter(enRango);
   const por = {};
   for (const r of rows) (por[r.equipo] ||= []).push(r);
+  if (n) {
+    for (const k in por) por[k] = por[k].sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-n);
+    rows = Object.values(por).flat();
+  }
   const lista = D.equipos.filter((e) => por[e.abrev])
     .map((e) => ({ ...e, ...aggEquipo(por[e.abrev]), rows: por[e.abrev].sort((a, b) => a.fecha.localeCompare(b.fecha)) }));
   return { lista, liga: aggEquipo(rows), visibles: lista.filter((e) => !E.conf || e.conferencia === E.conf) };
@@ -368,6 +373,7 @@ function filtrosPagina(html, usaConf = true, usaFechas = true) {
   $('#f-desde').value = E.desde; $('#f-hasta').value = E.hasta; $('#f-conf').value = E.conf;
   const rango = E.desde === D.min && E.hasta === D.max ? 'toda la temporada' : `del ${F.fecha(E.desde)} al ${F.fecha(E.hasta)}`;
   const n = D.partidos.filter(enRango).length;
+  $('.filtros').style.display = html || usaConf || usaFechas ? '' : 'none';
   $('#estado-filtros').innerHTML = usaFechas ? `Viendo <b>${rango}</b> (${F.n0(n)} partidos)${usaConf ? ` · <b>${E.conf ? 'Conferencia ' + E.conf : 'las dos conferencias'}</b>` : ''}` : '';
 }
 
@@ -450,13 +456,17 @@ const PAGINAS = {
     };
     if (!M[E.metricaEq]) E.metricaEq = INICIAL.metricaEq;
     const grupos = ['Ataque', 'Defensa', 'Cuatro factores'];
-    filtrosPagina(`<label>Estadística <select id="sel-met">${grupos.map((g) => `<optgroup label="${g}">${opciones(Object.entries(M).filter(([, m]) => m[4] === g).map(([k, m]) => [k, m[0]]), E.metricaEq)}</optgroup>`).join('')}</select></label>`);
+    const V = [['0', 'Todo el rango de fechas'], ['5', 'Últimos 5 de cada equipo'], ['10', 'Últimos 10 de cada equipo'], ['15', 'Últimos 15 de cada equipo']];
+    filtrosPagina(`<label>Partidos que se miden <select id="sel-vent-eq">${opciones(V, String(E.ventanaEq))}</select></label>` +
+      `<label>Estadística <select id="sel-met">${grupos.map((g) => `<optgroup label="${g}">${opciones(Object.entries(M).filter(([, m]) => m[4] === g).map(([k, m]) => [k, m[0]]), E.metricaEq)}</optgroup>`).join('')}</select></label>`);
     $('#sel-met').onchange = (e) => { E.metricaEq = e.target.value; dibujar(); };
-    const { liga, visibles } = equiposEnRango();
+    $('#sel-vent-eq').onchange = (e) => { E.ventanaEq = +e.target.value; dibujar(); };
+    if (E.ventanaEq) $('#estado-filtros').insertAdjacentHTML('beforeend', ` · solo los <b>últimos ${E.ventanaEq} partidos de cada equipo</b>`);
+    const { liga, visibles } = equiposEnRango(E.ventanaEq);
     const k = E.metricaEq, [nom, desc, fmt, mejor, , fmtDif] = M[k];
     const ord = [...visibles].sort((a, b) => (mejor === false ? a[k] - b[k] : b[k] - a[k]));
     const ventaja = [...visibles].sort((a, b) => (b.efg - b.efgR) - (a.efg - a.efgR))[0];
-    $('#pagina').innerHTML = encabezado('Equipos', 'Elige una estadística en los filtros de arriba para ver el ranking de los equipos frente al promedio de la liga.') +
+    $('#pagina').innerHTML = encabezado('Equipos', `Elige una estadística en los filtros de arriba para ver el ranking de los equipos frente al promedio de la liga. ${E.ventanaEq ? `Se miden solo los últimos ${E.ventanaEq} partidos de cada equipo, y el promedio de la liga sale de esos mismos partidos: sirve para ver quién llega en buena o mala forma.` : 'Se mide todo el rango de fechas; elige «Últimos 10» para ver la forma reciente.'}`) +
       `<div class="fila c2">${tarjeta('g-rank', '', `${nom}: ${desc}. Cada tallo mide la distancia al promedio de la liga (línea vertical). ${mejor == null ? 'Gris: sin juicio de valor.' : 'Azul: mejor que el promedio · naranja: peor.'}`)}` +
       `${tarjeta('g-tiro', '', 'eFG% del equipo y de sus rivales. El eje vertical está invertido: arriba = defiende mejor el tiro. Líneas punteadas: promedio de la liga.')}</div>`;
     titulo('g-rank', mejor == null ? `${nom}: ${esc(ord[0].equipo)} tiene el valor más alto (${fmt(ord[0][k])}); la liga promedia ${fmt(liga[k])}`
@@ -637,7 +647,7 @@ const PAGINAS = {
       ['pp (puntos porcentuales)', 'Diferencia entre dos porcentajes: de 50 % a 52 % hay +2 pp.'],
       ['Colores', 'Azul = mejor que la referencia, naranja = peor, gris = sin juicio de valor. Las flechas ▲▼ repiten la dirección, para no depender solo del color.'],
       ['Partidos cerrados', 'Partidos decididos por 5 puntos o menos.'],
-      ['Fuente y actualización', 'API pública de ESPN, leída cada mañana a las 7:00 (hora de Colombia). Cada partido se valida: los puntos de los jugadores y de los cuartos deben sumar el marcador. Los minutos vienen redondeados al minuto.'],
+      ['Fuente y actualización', 'API pública de ESPN, leída cada madrugada a las 2:30 (hora de Colombia), cuando ya terminó el último partido de la jornada, y otra vez a las 7:00 para recoger correcciones. Cada partido se valida: los puntos de los jugadores y de los cuartos deben sumar el marcador. Los minutos vienen redondeados al minuto.'],
     ];
     $('#pagina').innerHTML = encabezado('Glosario', 'Cómo se calcula cada estadística del dashboard y de dónde salen los datos.') +
       `<div class="tarjeta"><dl class="glosario">${g.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></div>`;

@@ -2,7 +2,8 @@ name: Actualizar datos y publicar
 
 on:
   schedule:
-    - cron: '0 12 * * *'   # todos los días a las 12:00 UTC = 7:00 a. m. en Colombia
+    - cron: '30 7 * * *'   # 07:30 UTC = 2:30 a. m. en Colombia: ya terminó el último partido de la jornada
+    - cron: '0 12 * * *'   # 12:00 UTC = 7:00 a. m. en Colombia: repaso por si ESPN corrigió algo o la primera corrida falló
   workflow_dispatch:         # botón "Run workflow" para correrlo a mano
   push:
     branches: [main]
