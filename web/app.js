@@ -16,7 +16,7 @@ const F = {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let D;
-const INICIAL = { conf: '', minPj: 10, equipo: 'SAS', jugEquipo: 'LAL', jugador: '', metricaEq: 'ortg', metricaJug: 'ppg' };
+const INICIAL = { conf: '', ventana: 10, equipo: 'SAS', jugEquipo: 'LAL', jugador: '', metricaEq: 'ortg', metricaJug: 'ppg' };
 const E = { desde: '', hasta: '', ...INICIAL };
 
 /* ---------------- carga ---------------- */
@@ -122,6 +122,27 @@ function jugadoresEnRango() {
     return { id, nombre: D.jug[id][0], equipo: eq, conf: D.eqInfo[eq]?.conferencia, rows, ...aggJugador(rows) };
   });
 }
+/* Ventana: cada jugador se mide en los últimos n partidos de su equipo actual (n = 0: todo el rango).
+   Es elegible si jugó al menos el 70 % de esa ventana (50 % si es todo el rango), así un lesionado
+   reciente sale del ranking aunque sus números previos sean altos. sinJugar = partidos de su equipo después del último que jugó. */
+function jugadoresVentana(n) {
+  const juegosEq = {};
+  for (const r of D.ep) if (enRango(r)) (juegosEq[r.equipo] ||= []).push(r);
+  for (const k in juegosEq) juegosEq[k].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return jugadoresEnRango().map((j) => {
+    const delEq = juegosEq[j.equipo] || [];
+    const vent = n ? delEq.slice(-n) : delEq;
+    const ids = new Set(vent.map((x) => x.id_partido));
+    const rows = n ? j.rows.filter((r) => r.equipo === j.equipo && ids.has(r.id_partido)) : j.rows;
+    const ultimo = j.rows[j.rows.length - 1];
+    const idx = delEq.findIndex((x) => x.id_partido === ultimo.id_partido);
+    const sinJugar = idx < 0 ? 0 : delEq.length - 1 - idx;
+    const minimo = Math.max(1, Math.ceil((n ? 0.7 : 0.5) * vent.length));
+    if (!rows.length) return null;
+    return { ...j, rows, ...aggJugador(rows), ventana: vent.length, minimo, sinJugar, ultimaFecha: ultimo.fecha, elegible: rows.length >= minimo };
+  }).filter(Boolean);
+}
+const estadoJug = (j) => (j.sinJugar ? `No juega hace ${j.sinJugar} ${j.sinJugar === 1 ? 'partido' : 'partidos'}` : 'Jugó el último');
 function tsLiga() { const r = D.jp.filter(enRango); return sum(r, 'pts') / (2 * (sum(r, 'tci') + 0.44 * sum(r, 'tli'))); }
 
 /* ---------------- textos de apoyo ---------------- */
@@ -504,25 +525,25 @@ const PAGINAS = {
       spg: ['Robos por partido', F.n1], bpg: ['Tapones por partido', F.n1], t3pg: ['Triples anotados por partido', F.n1],
       p36: ['Puntos por 36 minutos', F.n1], ts: ['TS% (tiro real)', F.pct], uso: ['Uso% (estimado)', F.pct], mpg: ['Minutos por partido', F.n1],
     };
-    const todos = jugadoresEnRango();
-    const maxPj = Math.max(1, ...todos.map((j) => j.pj));
-    if (E.minPj > maxPj) E.minPj = maxPj;
-    filtrosPagina(`<label>Mínimo de partidos <select id="sel-min">${opciones(Array.from({ length: maxPj }, (_, i) => [String(i + 1), String(i + 1)]), String(E.minPj))}</select></label>` +
+    const V = [['5', 'Últimos 5 de su equipo'], ['10', 'Últimos 10 de su equipo'], ['15', 'Últimos 15 de su equipo'], ['0', 'Todo el rango de fechas']];
+    filtrosPagina(`<label>Partidos que se miden <select id="sel-vent">${opciones(V, String(E.ventana))}</select></label>` +
       `<label>Ranking por <select id="sel-mj">${opciones(Object.entries(M).map(([k, m]) => [k, m[0]]), E.metricaJug)}</select></label>`);
-    $('#sel-min').onchange = (e) => { E.minPj = +e.target.value; dibujar(); };
+    $('#sel-vent').onchange = (e) => { E.ventana = +e.target.value; dibujar(); };
     $('#sel-mj').onchange = (e) => { E.metricaJug = e.target.value; dibujar(); };
-    const eleg = todos.filter((j) => j.pj >= E.minPj && (!E.conf || j.conf === E.conf));
+    const eleg = jugadoresVentana(E.ventana).filter((j) => j.elegible && (!E.conf || j.conf === E.conf));
+    const regla = E.ventana ? `los últimos ${E.ventana} partidos de su equipo; entra quien jugó al menos ${Math.ceil(0.7 * E.ventana)} de ellos` : 'todo el rango de fechas; entra quien jugó al menos la mitad de los partidos de su equipo';
     const [nom, fmt] = M[E.metricaJug];
     const ligaTs = tsLiga(), ligaUso = 0.2;
-    $('#pagina').innerHTML = encabezado('Jugadores', `Jugadores con al menos ${E.minPj} partidos jugados en el rango: ${F.n0(eleg.length)}. Primero los líderes; después, quién anota mucho y bien; al final, la tabla para buscar a cualquiera.`) +
-      `<div class="fila c2">${tarjeta('g-top', '', E.metricaJug === 'ts' ? 'Top 15 de los jugadores elegibles. Con un mínimo bajo de partidos este ranking se llena de pívots con pocos tiros: sube el mínimo.' : 'Top 15 de los jugadores elegibles. Cambia la estadística en los filtros de arriba.')}` +
+    $('#pagina').innerHTML = encabezado('Jugadores', `Se mide ${regla} (${F.n0(eleg.length)} jugadores). Así no aparece arriba alguien que lleva varios partidos sin jugar por lesión. Primero los líderes; después, quién anota mucho y bien; al final, la tabla para buscar a cualquiera.`) +
+      `<div class="fila c2">${tarjeta('g-top', '', E.metricaJug === 'ts' ? 'Top 15 de los jugadores elegibles. Con ventanas cortas este ranking se llena de pívots con pocos tiros: prueba 15 partidos o todo el rango. En naranja, quien no jugó el último partido de su equipo.' : 'Top 15 de los jugadores elegibles. En naranja, quien no jugó el último partido de su equipo.')}` +
       `${tarjeta('g-uso', '', 'Uso% = qué parte del ataque termina en sus manos; TS% = qué tan eficiente anota. Jugadores con 10 minutos o más por partido. Líneas punteadas: promedio de la liga. Se rotulan los 8 máximos anotadores.')}</div>` +
       `<div class="tarjeta"><h3>Todos los jugadores elegibles</h3><p class="sub">Para buscar valores exactos. Haz clic en una columna para ordenar.</p>` +
       `<div class="controles" style="margin-bottom:10px"><label>Buscar <input id="buscar" type="search" placeholder="Jugador o equipo…" style="min-width:260px"></label></div><div id="t-todos"></div></div>`;
     const top = [...eleg].sort((a, b) => b[E.metricaJug] - a[E.metricaJug]).slice(0, 15);
     if (top.length) titulo('g-top', `${esc(top[0].nombre)} lidera en ${nom.toLowerCase()} con ${fmt(top[0][E.metricaJug])}`);
-    barrasH($('#g-top'), top.map((j) => ({ etq: `${j.nombre} (${j.equipo})`, v: j[E.metricaJug], color: C.neutro, tip: `<b>${esc(j.nombre)}</b> · ${esc(nombreEq(j.equipo))}<br>${nom}: ${fmt(j[E.metricaJug])}<br>${j.pj} partidos` })),
-      { fmt, izq: 190, fila: 26, etqEje: nom, colEtq: 'Jugador', colValor: nom, aria: 'Top 15 de ' + nom });
+    barrasH($('#g-top'), top.map((j) => ({ etq: `${j.nombre} (${j.equipo})${j.sinJugar ? ` · ${j.sinJugar} sin jugar` : ''}`, v: j[E.metricaJug], color: j.sinJugar ? C.peor : C.neutro,
+      tip: `<b>${esc(j.nombre)}</b> · ${esc(nombreEq(j.equipo))}<br>${nom}: ${fmt(j[E.metricaJug])}<br>Jugó ${j.pj} de ${j.ventana} partidos de su equipo<br>${estadoJug(j)} (último: ${F.fecha(j.ultimaFecha)})` })),
+      { fmt, izq: 240, fila: 26, etqEje: nom, colEtq: 'Jugador', colValor: nom, aria: 'Top 15 de ' + nom });
     const conMin = eleg.filter((j) => j.mpg >= 10);
     const estrellas = conMin.filter((j) => j.uso >= 0.25 && j.ts >= ligaTs).length;
     titulo('g-uso', `${estrellas} jugadores combinan mucho protagonismo (uso de 25 % o más) con eficiencia sobre el promedio`);
@@ -532,7 +553,7 @@ const PAGINAS = {
       tip: `<b>${esc(j.nombre)}</b> · ${esc(j.equipo)}<br>Uso: ${F.pct(j.uso)}<br>TS%: ${F.pct(j.ts)} (liga ${F.pct(ligaTs)})<br>${F.n1(j.ppg)} puntos por partido`,
     })), { fmtX: F.pct0, fmtY: F.pct0, refX: ligaUso, refY: ligaTs, etqX: 'Uso% (más = más protagonismo en el ataque)', etqY: 'TS% (más es mejor)', alto: 26 * 15 + 40,
       colN: 'Jugador', colX: 'Uso%', colY: 'TS%', cuadrante: 'Mucho uso y eficiente', aria: 'Uso frente a eficiencia por jugador' });
-    const cols = [{ k: 'nombre', t: 'Jugador', izq: true }, { k: 'equipo', t: 'Equipo', izq: true }, { k: 'pj', t: 'PJ', fmt: F.n0 }, { k: 'mpg', t: 'MIN', fmt: F.n1 },
+    const cols = [{ k: 'nombre', t: 'Jugador', izq: true }, { k: 'equipo', t: 'Equipo', izq: true }, { k: 'pj', t: 'PJ', fmt: F.n0 }, { k: 'sinJugar', t: 'Sin jugar', fmt: (v) => (v ? F.n0(v) : '–') }, { k: 'mpg', t: 'MIN', fmt: F.n1 },
       { k: 'ppg', t: 'PTS', fmt: F.n1 }, { k: 'rpg', t: 'REB', fmt: F.n1 }, { k: 'apg', t: 'AST', fmt: F.n1 }, { k: 'spg', t: 'ROB', fmt: F.n1 },
       { k: 'bpg', t: 'TAP', fmt: F.n1 }, { k: 'ts', t: 'TS%', fmt: F.pct }, { k: 'uso', t: 'USO%', fmt: F.pct }];
     const pintarTabla = () => {
