@@ -22,7 +22,7 @@ h1, h2, h3 { margin: 0; }
 .cabecera {
   background: var(--tinta); color: #fff; padding: 16px 24px;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-  position: relative; z-index: 20;
+  position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(20,33,61,.18);
 }
 .titulo h1 { font-size: 22px; font-weight: 700; }
 .titulo h1 span { font-weight: 400; opacity: .8; }
@@ -130,3 +130,11 @@ svg .hueco { fill: var(--tinta-3); font-size: 10.5px; }
 .mini + .mini { margin-top: 6px; }
 .mini-t { font-size: 12.5px; font-weight: 600; color: var(--tinta-2); }
 .controles input { min-height: 34px; }
+/* Encabezado fijo: en celular se compacta para no tapar media pantalla */
+@media (max-width: 600px) {
+  .cabecera { padding: 10px 14px; gap: 8px; }
+  .titulo h1 { font-size: 17px; }
+  .titulo h1 span { display: none; }
+  .titulo p { font-size: 11.5px; margin-top: 2px; }
+  .menu-btn { padding: 7px 12px; }
+}
