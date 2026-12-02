@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dashboard NBA · Temporada regular 2026-27</title>
   <meta name="description" content="Análisis de equipos y jugadores de la temporada regular NBA 2026-27, actualizado cada día.">
-  <link rel="stylesheet" href="estilos.css">
+  <link rel="stylesheet" href="estilos.css?v=2">
 </head>
 <body>
   <header class="cabecera">
@@ -25,12 +25,14 @@
   </header>
 
   <section class="filtros" aria-label="Filtros">
-    <label>Desde <input type="date" id="f-desde"></label>
-    <label>Hasta <input type="date" id="f-hasta"></label>
-    <label>Conferencia
+    <label class="f-fecha">Desde <input type="date" id="f-desde"></label>
+    <label class="f-fecha">Hasta <input type="date" id="f-hasta"></label>
+    <label id="f-conf-et">Conferencia
       <select id="f-conf"><option value="">Todas</option><option>Este</option><option>Oeste</option></select>
     </label>
-    <button type="button" id="f-reset" class="boton-sec">Toda la temporada</button>
+    <span id="filtros-pagina" class="filtros-pagina"></span>
+    <button type="button" id="f-reset" class="boton-sec">Restablecer filtros</button>
+    <p id="estado-filtros" class="estado" aria-live="polite"></p>
   </section>
 
   <main id="pagina"></main>
@@ -38,8 +40,9 @@
   <div id="tip" class="tip" role="tooltip" hidden></div>
 
   <footer class="pie">
-    Datos: ESPN (site.api.espn.com), actualizados cada mañana. Las posesiones y los ratings son estimaciones.
+    Fuente: API pública de ESPN (site.api.espn.com), leída cada mañana a las 7:00 (hora de Colombia).
+    Las posesiones, los ratings y el uso son estimaciones; las fórmulas están en el <a href="#glosario">glosario</a>.
   </footer>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
