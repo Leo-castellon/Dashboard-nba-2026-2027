@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard NBA · Temporada regular 2026-27</title>
+  <meta name="description" content="Análisis de equipos y jugadores de la temporada regular NBA 2026-27, actualizado cada día.">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="titulo">
+      <h1>Dashboard NBA <span>· Temporada regular 2026-27</span></h1>
+      <p id="actualizado">Cargando datos…</p>
+    </div>
+    <nav id="menu" aria-label="Páginas">
+      <a href="#resumen">Resumen</a>
+      <a href="#clasificacion">Clasificación</a>
+      <a href="#equipos">Equipos</a>
+      <a href="#ficha-equipo">Ficha de equipo</a>
+      <a href="#jugadores">Jugadores</a>
+      <a href="#ficha-jugador">Ficha de jugador</a>
+      <a href="#glosario">Glosario</a>
+    </nav>
+  </header>
+
+  <section class="filtros" aria-label="Filtros">
+    <label>Desde <input type="date" id="f-desde"></label>
+    <label>Hasta <input type="date" id="f-hasta"></label>
+    <label>Conferencia
+      <select id="f-conf"><option value="">Todas</option><option>Este</option><option>Oeste</option></select>
+    </label>
+    <button type="button" id="f-reset" class="boton-sec">Toda la temporada</button>
+  </section>
+
+  <main id="pagina"></main>
+
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+
+  <footer class="pie">
+    Datos: ESPN (site.api.espn.com), actualizados cada mañana. Las posesiones y los ratings son estimaciones.
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
