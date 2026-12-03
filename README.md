@@ -4,7 +4,7 @@ Página web estática con el análisis de equipos y jugadores de la NBA. Se actu
 
 ## Cómo funciona
 
-1. **GitHub Actions** (`.github/workflows/actualizar.yml`) corre todos los días desde las 2:47 a. m. de Colombia (cuando ya terminó el último partido de la jornada) y repite a las 4:17, 6:37, 9:07 y 12:23. GitHub no garantiza las tareas programadas (a veces las retrasa o las descarta), por eso hay varias; cada una solo agrega lo que falte.
+1. **GitHub Actions** (`.github/workflows/actualizar.yml`) lo arranca un activador externo todos los días a las 2:45 a. m. de Colombia (cuando ya terminó el último partido de la jornada). Como respaldo, GitHub lo programa por su cuenta a las 6:37, 9:30 y 12:30; GitHub no garantiza esas corridas (a veces las retrasa o las descarta) y cada una solo agrega lo que falte.
 2. `scripts/actualizar.py` lee en la API pública de ESPN los partidos terminados de los últimos 3 días y actualiza los CSV de `datos/`.
    Cada partido se comprueba: los puntos de los jugadores y de los cuartos deben sumar el marcador.
 3. `scripts/construir_web.py` convierte los CSV en `web/datos.json`.
