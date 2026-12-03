@@ -647,7 +647,7 @@ const PAGINAS = {
       ['pp (puntos porcentuales)', 'Diferencia entre dos porcentajes: de 50 % a 52 % hay +2 pp.'],
       ['Colores', 'Azul = mejor que la referencia, naranja = peor, gris = sin juicio de valor. Las flechas ▲▼ repiten la dirección, para no depender solo del color.'],
       ['Partidos cerrados', 'Partidos decididos por 5 puntos o menos.'],
-      ['Fuente y actualización', 'API pública de ESPN, leída cada madrugada desde las 2:45 (hora de Colombia), cuando ya terminó el último partido de la jornada, con repasos durante la mañana por si GitHub se demora o ESPN corrige algo. Cada partido se valida: los puntos de los jugadores y de los cuartos deben sumar el marcador. Los minutos vienen redondeados al minuto.'],
+      ['Fuente y actualización', 'API pública de ESPN, leída cada madrugada a las 2:45 (hora de Colombia), cuando ya terminó el último partido de la jornada, con repasos a las 6:37, 9:30 y 12:30 por si algo falla o ESPN corrige algún dato. Cada partido se valida: los puntos de los jugadores y de los cuartos deben sumar el marcador. Los minutos vienen redondeados al minuto.'],
     ];
     $('#pagina').innerHTML = encabezado('Glosario', 'Cómo se calcula cada estadística del dashboard y de dónde salen los datos.') +
       `<div class="tarjeta"><dl class="glosario">${g.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></div>`;
