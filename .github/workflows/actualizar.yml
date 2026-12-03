@@ -2,7 +2,7 @@ name: Actualizar datos y publicar
 
 on:
   schedule:
-    # Respaldo de GitHub. El disparador principal es un activador externo a las 2:45 a. m.
+    # Respaldo de GitHub. El disparador principal es un activador externo a las 2:30 y 6:30 a. m.
     # GitHub no garantiza estas corridas (a veces las retrasa o las descarta); cada una solo agrega lo que falte.
     - cron: '37 11 * * *'   # 6:37 a. m. en Colombia
     - cron: '30 14 * * *'   # 9:30 a. m.
