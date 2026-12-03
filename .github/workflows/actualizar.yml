@@ -2,8 +2,13 @@ name: Actualizar datos y publicar
 
 on:
   schedule:
-    - cron: '30 7 * * *'   # 07:30 UTC = 2:30 a. m. en Colombia: ya terminó el último partido de la jornada
-    - cron: '0 12 * * *'   # 12:00 UTC = 7:00 a. m. en Colombia: repaso por si ESPN corrigió algo o la primera corrida falló
+    # GitHub no garantiza las tareas programadas: a veces las retrasa o las descarta, sobre todo en punto.
+    # Por eso hay varias corridas en minutos poco usados; cada una solo agrega lo que falte (si no hay nada nuevo, no cambia nada).
+    - cron: '47 7 * * *'    # 2:47 a. m. en Colombia: ya terminó el último partido de la jornada
+    - cron: '17 9 * * *'    # 4:17 a. m.
+    - cron: '37 11 * * *'   # 6:37 a. m.
+    - cron: '7 14 * * *'    # 9:07 a. m.
+    - cron: '23 17 * * *'   # 12:23 p. m.: último repaso del día
   workflow_dispatch:         # botón "Run workflow" para correrlo a mano
   push:
     branches: [main]
