@@ -37,17 +37,4 @@ python -m http.server 8765 --directory web
 
 Luego abrir http://localhost:8765.
 
-## Activador externo (cron-job.org)
 
-Como GitHub no garantiza las tareas programadas, cron-job.org le pide a GitHub correr la actualización a la hora exacta.
-
-1. **Token de GitHub** (https://github.com/settings/personal-access-tokens/new): token *fine-grained*, solo para el repositorio
-   `Dashboard-nba-2026-2027`, con el permiso **Actions: Read and write**. Vence al año: hay que renovarlo y pegarlo de nuevo en cron-job.org.
-2. **Tarea en cron-job.org**:
-   - URL: `https://api.github.com/repos/Leo-castellon/Dashboard-nba-2026-2027/actions/workflows/actualizar.yml/dispatches`
-   - Método `POST`, cuerpo `{"ref":"main"}`
-   - Encabezados: `Accept: application/vnd.github+json`, `Authorization: Bearer <token>`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`
-   - Horario: todos los días a las 2:45 y 6:30 (zona America/Bogota).
-   - Respuesta correcta: **204**. Un 401 o 403 significa que el token venció o le falta el permiso.
-
-Las corridas programadas de GitHub siguen como respaldo; si llegan dos a la vez, GitHub las pone en fila.
