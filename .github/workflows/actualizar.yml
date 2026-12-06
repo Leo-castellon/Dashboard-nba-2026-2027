@@ -30,9 +30,17 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Leer los partidos de los últimos 3 días en ESPN
+      - name: Leer los partidos en ESPN (últimos 3 días; los lunes, toda la temporada para recoger correcciones)
         if: github.event_name != 'push'
-        run: python scripts/actualizar.py --dias 3
+        run: |
+          if [ "$(TZ=America/Bogota date +%u)" = "1" ]; then
+            python scripts/actualizar.py --desde 2026-10-20
+          else
+            python scripts/actualizar.py --dias 3
+          fi
+
+      - name: Validar los datos (faltantes, duplicados, coherencia y valores imposibles)
+        run: python scripts/validar.py
 
       - name: Generar el archivo de datos de la web
         run: python scripts/construir_web.py

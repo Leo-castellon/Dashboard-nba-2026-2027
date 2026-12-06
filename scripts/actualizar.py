@@ -63,14 +63,52 @@ def escribir(nombre, filas, clave):
         w.writerows(filas)
 
 
-def par(texto):
-    a, b = texto.split('-')
-    return int(a), int(b)
+# Estadísticas que pueden faltar sin dañar los cálculos: si ESPN no las envía quedan en 0 y se avisa en el registro.
+OPCIONALES = {'pts_contraataque', 'pts_pintura', 'pts_por_perdidas', 'mayor_ventaja', 'mas_menos'}
+
+
+class Lector:
+    """Convierte los textos de ESPN en enteros y anota lo que falta, en vez de volverlo 0 en silencio."""
+
+    def __init__(self, id_partido):
+        self.id, self.faltan, self.avisos = id_partido, [], []
+
+    def num(self, texto, campo, quien):
+        t = (texto or '').strip().replace('+', '')
+        if t.lstrip('-').isdigit():
+            return int(t)
+        (self.avisos if campo in OPCIONALES else self.faltan).append(f'{quien}: {campo}')
+        return 0
+
+    def par(self, texto, campo, quien):
+        try:
+            a, b = (texto or '').split('-')
+            return int(a), int(b)
+        except ValueError:
+            self.faltan.append(f'{quien}: {campo}')
+            return 0, 0
+
+    def cerrar(self):
+        for a in self.avisos:
+            print(f'  aviso {self.id}: falta {a} (opcional, queda en 0)')
+        if self.faltan:
+            raise ValueError(f'Partido {self.id}: ESPN no envió datos obligatorios -> ' + '; '.join(self.faltan))
 
 
 def num(texto):
-    texto = (texto or '').replace('+', '')
-    return int(texto) if texto.lstrip('-').isdigit() else 0
+    t = (texto or '').replace('+', '')
+    return int(t) if t.lstrip('-').isdigit() else 0
+
+
+def hizo_algo(v):
+    """True si el jugador tiene alguna estadística distinta de 0 (incluye intentos fallados como "0-1" y el +/-)."""
+    for c, x in v.items():
+        if c == 'minutes':
+            continue
+        partes = x.split('-') if '-' in (x or '')[1:] else [x]
+        if any(num(p) != 0 for p in partes):
+            return True
+    return False
 
 
 def leer_partido(id_partido, fecha):
@@ -102,22 +140,25 @@ def leer_partido(id_partido, fecha):
             periodos.append({'id_partido': id_partido, 'fecha': fecha, 'equipo': e['abrev'], 'rival': e['rival'],
                              'periodo': f'Q{i + 1}' if i < 4 else f'PR{i - 3}', 'pts': p, 'pts_rival': pr})
 
+    L = Lector(id_partido)
     equipos = []
     for t in d['boxscore']['teams']:
         e = eq[t['team']['id']]
         s = {x['name']: x.get('displayValue', '') for x in t['statistics']}
-        tca, tci = par(s['fieldGoalsMade-fieldGoalsAttempted'])
-        t3a, t3i = par(s['threePointFieldGoalsMade-threePointFieldGoalsAttempted'])
-        tla, tli = par(s['freeThrowsMade-freeThrowsAttempted'])
+        q = e['abrev']
+        n = lambda clave, campo: L.num(s.get(clave), campo, q)
+        tca, tci = L.par(s.get('fieldGoalsMade-fieldGoalsAttempted'), 'tiros de campo', q)
+        t3a, t3i = L.par(s.get('threePointFieldGoalsMade-threePointFieldGoalsAttempted'), 'triples', q)
+        tla, tli = L.par(s.get('freeThrowsMade-freeThrowsAttempted'), 'tiros libres', q)
         equipos.append({'id_partido': id_partido, 'fecha': fecha, 'equipo': e['abrev'], 'rival': e['rival'],
                         'condicion': e['cond'], 'resultado': 'G' if e['pts'] > e['pts_rival'] else 'P',
                         'pts': e['pts'], 'pts_rival': e['pts_rival'], 'tca': tca, 'tci': tci, 't3a': t3a, 't3i': t3i,
-                        'tla': tla, 'tli': tli, 'reb_of': num(s.get('offensiveRebounds')),
-                        'reb_def': num(s.get('defensiveRebounds')), 'reb': num(s.get('totalRebounds')),
-                        'ast': num(s.get('assists')), 'rob': num(s.get('steals')), 'tap': num(s.get('blocks')),
-                        'perdidas': num(s.get('totalTurnovers') or s.get('turnovers')), 'faltas': num(s.get('fouls')),
-                        'pts_contraataque': num(s.get('fastBreakPoints')), 'pts_pintura': num(s.get('pointsInPaint')),
-                        'pts_por_perdidas': num(s.get('turnoverPoints')), 'mayor_ventaja': num(s.get('largestLead'))})
+                        'tla': tla, 'tli': tli, 'reb_of': n('offensiveRebounds', 'reb_of'),
+                        'reb_def': n('defensiveRebounds', 'reb_def'), 'reb': n('totalRebounds', 'reb'),
+                        'ast': n('assists', 'ast'), 'rob': n('steals', 'rob'), 'tap': n('blocks', 'tap'),
+                        'perdidas': L.num(s.get('totalTurnovers') or s.get('turnovers'), 'perdidas', q), 'faltas': n('fouls', 'faltas'),
+                        'pts_contraataque': n('fastBreakPoints', 'pts_contraataque'), 'pts_pintura': n('pointsInPaint', 'pts_pintura'),
+                        'pts_por_perdidas': n('turnoverPoints', 'pts_por_perdidas'), 'mayor_ventaja': n('largestLead', 'mayor_ventaja')})
 
     jugadores, fichas = [], {}
     for t in d['boxscore']['players']:
@@ -128,23 +169,30 @@ def leer_partido(id_partido, fecha):
             if a.get('didNotPlay') or not a.get('stats'):
                 continue
             v = dict(zip(k, a['stats']))
-            if v.get('minutes') in (None, '', '0') and num(v.get('points')) == 0:
+            # Quien estuvo en la cancha menos de 30 segundos aparece con 0 minutos (ESPN redondea), pero puede tener
+            # un tiro fallado, una asistencia o un robo: se cuenta si registró cualquier cosa. Sin minutos ni nada más, no jugó.
+            if num(v.get('minutes')) == 0 and not hizo_algo(v):
                 continue
-            tca, tci = par(v['fieldGoalsMade-fieldGoalsAttempted'])
-            t3a, t3i = par(v['threePointFieldGoalsMade-threePointFieldGoalsAttempted'])
-            tla, tli = par(v['freeThrowsMade-freeThrowsAttempted'])
+            if not (v.get('minutes') or '').strip().isdigit():
+                v['minutes'] = '0'
             at = a['athlete']
+            q = f"{at['displayName']} ({e['abrev']})"
+            n = lambda clave, campo: L.num(v.get(clave), campo, q)
+            tca, tci = L.par(v.get('fieldGoalsMade-fieldGoalsAttempted'), 'tiros de campo', q)
+            t3a, t3i = L.par(v.get('threePointFieldGoalsMade-threePointFieldGoalsAttempted'), 'triples', q)
+            tla, tli = L.par(v.get('freeThrowsMade-freeThrowsAttempted'), 'tiros libres', q)
             fichas[at['id']] = {'id_jugador': at['id'], 'jugador': at['displayName'], 'nombre_corto': at.get('shortName', ''),
                                 'posicion': (at.get('position') or {}).get('abbreviation', '')}
             jugadores.append({'id_partido': id_partido, 'fecha': fecha, 'id_jugador': at['id'], 'equipo': e['abrev'],
                               'rival': e['rival'], 'condicion': e['cond'], 'titular': 'Sí' if a.get('starter') else 'No',
-                              'min': num(v.get('minutes')), 'pts': num(v.get('points')), 'tca': tca, 'tci': tci,
-                              't3a': t3a, 't3i': t3i, 'tla': tla, 'tli': tli, 'reb_of': num(v.get('offensiveRebounds')),
-                              'reb_def': num(v.get('defensiveRebounds')), 'reb': num(v.get('rebounds')),
-                              'ast': num(v.get('assists')), 'rob': num(v.get('steals')), 'tap': num(v.get('blocks')),
-                              'perdidas': num(v.get('turnovers')), 'faltas': num(v.get('fouls')),
-                              'mas_menos': num(v.get('plusMinus'))})
+                              'min': n('minutes', 'min'), 'pts': n('points', 'pts'), 'tca': tca, 'tci': tci,
+                              't3a': t3a, 't3i': t3i, 'tla': tla, 'tli': tli, 'reb_of': n('offensiveRebounds', 'reb_of'),
+                              'reb_def': n('defensiveRebounds', 'reb_def'), 'reb': n('rebounds', 'reb'),
+                              'ast': n('assists', 'ast'), 'rob': n('steals', 'rob'), 'tap': n('blocks', 'tap'),
+                              'perdidas': n('turnovers', 'perdidas'), 'faltas': n('fouls', 'faltas'),
+                              'mas_menos': n('plusMinus', 'mas_menos')})
 
+    L.cerrar()
     # Controles: los puntos de los jugadores suman el marcador y los periodos también
     for e in eq.values():
         suma = sum(j['pts'] for j in jugadores if j['equipo'] == e['abrev'])
