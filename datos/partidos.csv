@@ -380,3 +380,4 @@ id_partido,fecha,hora_utc,local,visitante,pts_local,pts_visitante,ganador,num_pr
 401910112,2026-12-14,2026-12-15T02:00Z,PHX,ATL,124,106,PHX,0,Mortgage Matchup Center
 401910113,2026-12-14,2026-12-15T02:00Z,UTA,MIN,115,119,MIN,0,Delta Center
 401910114,2026-12-14,2026-12-15T03:00Z,LAL,NOP,111,103,LAL,0,crypto.com Arena
+401910115,2026-12-15,2026-12-16T01:00Z,CLE,SAS,113,117,SAS,0,Rocket Arena
